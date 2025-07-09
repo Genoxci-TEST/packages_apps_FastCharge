@@ -15,7 +15,7 @@
 <resources>
 
     <!-- Fast Charge -->
-    <string name="fast_charge_title">FastCharge</string>
+    <string name="fast_charge_title">Fast Charge</string>
     <string name="fast_charge_summary">Contains a toggle to enable fast charging on this device</string>
     <string name="fast_charging_title">Fast Charging</string>
     <string name="fast_charging_summary">Disable to reduce the heat produced by the device while charging or to extend the lifespan of the battery</string>
