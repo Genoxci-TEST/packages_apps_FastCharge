@@ -16,4 +16,7 @@
 
     <!-- Path to Fast Charging sysfs node -->
     <string name="config_FastChargePath" translatable="false"></string>
+    <string name="config_FastChargeEnabledValue">0</string>
+    <string name="config_FastChargeDisabledValue">1</string>
+
 </resources>

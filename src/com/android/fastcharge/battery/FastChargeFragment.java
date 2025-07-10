@@ -17,56 +17,28 @@
 
 package com.android.fastcharge.battery;
 
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.UserHandle;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.PreferenceManager;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.android.fastcharge.R;
-import com.android.fastcharge.utils.FileUtils;
 
 public class FastChargeFragment extends PreferenceFragmentCompat implements
-        Preference.OnPreferenceChangeListener {
+        Preference.OnPreferenceChangeListener,
+        FastChargeManager.OnFastChargeStateChangeListener {
 
     private SwitchPreferenceCompat mFastChargePreference;
-    private FastChargeConfig mConfig;
-    private boolean mInternalFastChargeStart = false;
-
-    private final BroadcastReceiver mServiceStateReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            String action = intent.getAction();
-            if (action.equals(mConfig.ACTION_FAST_CHARGE_SERVICE_CHANGED)) {
-                if (mInternalFastChargeStart) {
-                        mInternalFastChargeStart = false;
-                        return;
-                }
-
-                if (mFastChargePreference == null) return;
-
-                final boolean fastchargeStarted = intent.getBooleanExtra(
-                            mConfig.EXTRA_FAST_CHARGE_STATE, false);
-
-                mFastChargePreference.setChecked(fastchargeStarted);
-
-            }
-        }
-    };
+    private FastChargeManager mFastChargeManager;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.fastcharge_settings, rootKey);
-        mConfig = FastChargeConfig.getInstance(getContext());
-        mFastChargePreference = (SwitchPreferenceCompat) findPreference(mConfig.FASTCHARGE_KEY);
-        if (FileUtils.fileExists(mConfig.getFastChargePath())) {
+        
+        mFastChargeManager = FastChargeManager.getInstance(getContext());
+        mFastChargePreference = (SwitchPreferenceCompat) findPreference(FastChargeConfig.FASTCHARGE_KEY);
+        
+        if (mFastChargeManager.isSupported()) {
             mFastChargePreference.setEnabled(true);
             mFastChargePreference.setOnPreferenceChangeListener(this);
         } else {
@@ -74,48 +46,39 @@ public class FastChargeFragment extends PreferenceFragmentCompat implements
             mFastChargePreference.setEnabled(false);
         }
 
-        mFastChargePreference.setChecked(mConfig.isCurrentlyEnabled(mConfig.getFastChargePath()));
-
-        // Registering observers
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(mConfig.ACTION_FAST_CHARGE_SERVICE_CHANGED);
-        getContext().registerReceiver(mServiceStateReceiver, filter, Context.RECEIVER_EXPORTED);
+        updatePreferenceState();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        mFastChargePreference.setChecked(mConfig.isCurrentlyEnabled(mConfig.getFastChargePath()));
+        mFastChargeManager.addListener(this);
+        updatePreferenceState();
     }
 
+    @Override
+    public void onPause() {
+        super.onPause();
+        mFastChargeManager.removeListener(this);
+    }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (mConfig.FASTCHARGE_KEY.equals(preference.getKey())) {
-            mInternalFastChargeStart = true;
-            Context mContext = getContext();
-
-            SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(mContext);
-
-            FileUtils.writeLine(mConfig.getFastChargePath(), (Boolean) newValue ? "1":"0");
-
-            boolean enabled = mConfig.isCurrentlyEnabled(mConfig.getFastChargePath());
-
-            sharedPrefs.edit().putBoolean(mConfig.FASTCHARGE_KEY, enabled).commit();
-
-            Intent intent = new Intent(mConfig.ACTION_FAST_CHARGE_SERVICE_CHANGED);
-
-            intent.putExtra(mConfig.EXTRA_FAST_CHARGE_STATE, enabled);
-            intent.setFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY);
-            mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT);;
+        if (FastChargeConfig.FASTCHARGE_KEY.equals(preference.getKey())) {
+            boolean enabled = (Boolean) newValue;
+            return mFastChargeManager.setEnabled(enabled);
         }
-        return true;
+        return false;
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
-        getContext().unregisterReceiver(mServiceStateReceiver);
+    public void onFastChargeStateChanged(boolean enabled) {
+        updatePreferenceState();
     }
 
+    private void updatePreferenceState() {
+        if (mFastChargePreference != null) {
+            mFastChargePreference.setChecked(mFastChargeManager.isEnabled());
+        }
+    }
 }

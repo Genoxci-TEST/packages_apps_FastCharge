@@ -16,92 +16,54 @@
 
 package com.android.fastcharge.battery;
 
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.SharedPreferences;
-import android.graphics.drawable.Icon;
-import android.os.Handler;
-import android.os.UserHandle;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
-import androidx.preference.PreferenceManager;
+public class FastChargeTileService extends TileService implements
+        FastChargeManager.OnFastChargeStateChangeListener {
 
-import com.android.fastcharge.R;
-import com.android.fastcharge.utils.FileUtils;
-
-public class FastChargeTileService extends TileService {
-
-    private FastChargeConfig mConfig;
-
-    private Intent mFastChargeIntent;
-
-    private boolean mInternalStart;
-
-    private final BroadcastReceiver mServiceStateReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (mInternalStart) {
-                mInternalStart = false;
-                return;
-            }
-            updateUI();
-        }
-    };
-
-    private void updateUI() {
-        final Tile tile = getQsTile();
-        boolean enabled = mConfig.isCurrentlyEnabled(mConfig.getFastChargePath());
-
-        if (!enabled) tryStopService();
-
-        tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        tile.updateTile();
-    }
+    private FastChargeManager mFastChargeManager;
 
     @Override
     public void onStartListening() {
         super.onStartListening();
-        mConfig = FastChargeConfig.getInstance(this);
-
-        updateUI();
-
-        IntentFilter filter = new IntentFilter(mConfig.ACTION_FAST_CHARGE_SERVICE_CHANGED);
-        registerReceiver(mServiceStateReceiver, filter, Context.RECEIVER_EXPORTED);
+        mFastChargeManager = FastChargeManager.getInstance(this);
+        mFastChargeManager.addListener(this);
+        updateTile();
     }
 
     @Override
     public void onStopListening() {
         super.onStopListening();
-        unregisterReceiver(mServiceStateReceiver);
+        if (mFastChargeManager != null) {
+            mFastChargeManager.removeListener(this);
+        }
     }
 
     @Override
     public void onClick() {
         super.onClick();
-        mInternalStart = true;
-
-        SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-
-        boolean enabled = !mConfig.isCurrentlyEnabled(mConfig.getFastChargePath());
-        FileUtils.writeLine(mConfig.getFastChargePath(), enabled ? "1" : "0");
-
-        sharedPrefs.edit().putBoolean(mConfig.FASTCHARGE_KEY, enabled).commit();
-
-        Intent intent = new Intent(mConfig.ACTION_FAST_CHARGE_SERVICE_CHANGED);
-
-        intent.putExtra(mConfig.EXTRA_FAST_CHARGE_STATE, enabled);
-        intent.setFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY);
-        this.sendBroadcastAsUser(intent, UserHandle.CURRENT);;
-
-        updateUI();
+        if (mFastChargeManager != null && mFastChargeManager.isSupported()) {
+            mFastChargeManager.toggleEnabled();
+        }
     }
 
-    private void tryStopService() {
-        if (mFastChargeIntent == null) return;
-        this.stopService(mFastChargeIntent);
-        mFastChargeIntent = null;
+    @Override
+    public void onFastChargeStateChanged(boolean enabled) {
+        updateTile();
+    }
+
+    private void updateTile() {
+        final Tile tile = getQsTile();
+        if (tile == null) return;
+
+        if (mFastChargeManager == null || !mFastChargeManager.isSupported()) {
+            tile.setState(Tile.STATE_UNAVAILABLE);
+        } else {
+            boolean enabled = mFastChargeManager.isEnabled();
+            tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+        }
+        
+        tile.updateTile();
     }
 }

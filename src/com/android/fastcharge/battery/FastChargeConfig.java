@@ -26,33 +26,47 @@ public class FastChargeConfig {
     private static FastChargeConfig instance = null;
 
     public static FastChargeConfig getInstance(Context context) {
-
         if (instance == null) {
             instance = new FastChargeConfig(context.getApplicationContext());
         }
-
         return instance;
     }
 
     public static final String FASTCHARGE_KEY = "fast_charging";
 
     private final String config_FastChargePath;
-
-    public static final String ACTION_FAST_CHARGE_SERVICE_CHANGED = "com.android.fastcharge.battery.FAST_CHARGE_SERVICE_CHANGED";
-    public static final String EXTRA_FAST_CHARGE_STATE = "fastchargingenabled";
+    private final String config_FastChargeEnabledValue;
+    private final String config_FastChargeDisabledValue;
 
     private FastChargeConfig(Context context) {
-
-	Resources res = context.getResources();
-
-	config_FastChargePath = res.getString(com.android.fastcharge.R.string.config_FastChargePath);
+        Resources res = context.getResources();
+        config_FastChargePath = res.getString(com.android.fastcharge.R.string.config_FastChargePath);
+        config_FastChargeEnabledValue = res.getString(com.android.fastcharge.R.string.config_FastChargeEnabledValue);
+        config_FastChargeDisabledValue = res.getString(com.android.fastcharge.R.string.config_FastChargeDisabledValue);
     }
 
     public String getFastChargePath() {
         return config_FastChargePath;
     }
 
-    public boolean isCurrentlyEnabled(String node) {
-        return FileUtils.getNodeValueAsBoolean(node, false);
+    public String getFastChargeEnabledValue() {
+        return config_FastChargeEnabledValue;
     }
- }
+
+    public String getFastChargeDisabledValue() {
+        return config_FastChargeDisabledValue;
+    }
+
+    public boolean isCurrentlyEnabled(String node) {
+        String currentValue = FileUtils.readOneLine(node);
+        if (currentValue != null) {
+            return config_FastChargeEnabledValue.equals(currentValue.trim());
+        }
+        return false;
+    }
+
+    public boolean setFastChargeEnabled(boolean enabled) {
+        String value = enabled ? config_FastChargeEnabledValue : config_FastChargeDisabledValue;
+        return FileUtils.writeLine(config_FastChargePath, value);
+    }
+}
