@@ -25,20 +25,19 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.android.fastcharge.R;
 
 public class FastChargeFragment extends PreferenceFragmentCompat implements
-        Preference.OnPreferenceChangeListener,
-        FastChargeManager.OnFastChargeStateChangeListener {
+        Preference.OnPreferenceChangeListener {
 
     private SwitchPreferenceCompat mFastChargePreference;
-    private FastChargeManager mFastChargeManager;
+    private FastChargeConfig mFastChargeConfig;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.fastcharge_settings, rootKey);
         
-        mFastChargeManager = FastChargeManager.getInstance(getContext());
+        mFastChargeConfig = FastChargeConfig.getInstance(getContext());
         mFastChargePreference = (SwitchPreferenceCompat) findPreference(FastChargeConfig.FASTCHARGE_KEY);
         
-        if (mFastChargeManager.isSupported()) {
+        if (isSupported()) {
             mFastChargePreference.setEnabled(true);
             mFastChargePreference.setOnPreferenceChangeListener(this);
         } else {
@@ -52,33 +51,27 @@ public class FastChargeFragment extends PreferenceFragmentCompat implements
     @Override
     public void onResume() {
         super.onResume();
-        mFastChargeManager.addListener(this);
         updatePreferenceState();
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        mFastChargeManager.removeListener(this);
     }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         if (FastChargeConfig.FASTCHARGE_KEY.equals(preference.getKey())) {
             boolean enabled = (Boolean) newValue;
-            return mFastChargeManager.setEnabled(enabled);
+            return mFastChargeConfig.setFastChargeEnabled(enabled);
         }
         return false;
     }
 
-    @Override
-    public void onFastChargeStateChanged(boolean enabled) {
-        updatePreferenceState();
+    private boolean isSupported() {
+        return mFastChargeConfig.getFastChargePath() != null && 
+               !mFastChargeConfig.getFastChargePath().isEmpty() && 
+               com.android.fastcharge.utils.FileUtils.fileExists(mFastChargeConfig.getFastChargePath());
     }
 
     private void updatePreferenceState() {
-        if (mFastChargePreference != null) {
-            mFastChargePreference.setChecked(mFastChargeManager.isEnabled());
+        if (mFastChargePreference != null && isSupported()) {
+            mFastChargePreference.setChecked(mFastChargeConfig.isCurrentlyEnabled(mFastChargeConfig.getFastChargePath()));
         }
     }
 }

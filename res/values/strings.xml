@@ -15,9 +15,10 @@
 <resources>
 
     <!-- Fast Charge -->
-    <string name="fast_charge_title">Fast Charge</string>
-    <string name="fast_charge_summary">Contains a toggle to enable fast charging on this device</string>
+    <string name="fast_charge_title">Charging Speed</string>
+    <string name="fast_charge_summary">Control how fast the phone will try to charge</string>
     <string name="fast_charging_title">Fast Charging</string>
     <string name="fast_charging_summary">Disable to reduce the heat produced by the device while charging or to extend the lifespan of the battery</string>
     <string name="fast_charging_summary_not_supported">Fast Charging is currently not supported by the kernel</string>
+
 </resources>
